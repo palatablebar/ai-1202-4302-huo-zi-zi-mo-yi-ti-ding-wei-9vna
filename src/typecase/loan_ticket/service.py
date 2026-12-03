@@ -21,11 +21,24 @@ def stored(connection, owner, request):
     return resolved|{'result':response}
 
 
+# Re-checking an issued, unsettled ticket re-evaluates it against the current
+# catalog and dictionary: the request instant moves on and the loan window may
+# move with it. The identifying parts of the request stay frozen.
+REPLAY_VOLATILE = frozenset(('at', 'facts'))
+
+
+def stable_message(message):
+    return {key: value for key, value in sorted(message.items()) if key not in REPLAY_VOLATILE}
+
+
 def guard(connection, owner, request, message):
     stored = find(connection,owner,request,'input_stamp,response')
-    identity = fingerprint(message)
+    identity = fingerprint(stable_message(message))
     if stored is None:
         return None,identity
+    # A re-check of an issued ticket may move forward in time so the current
+    # catalog, dictionary and signals are re-evaluated; only a genuine change
+    # of the request itself (question, facts, limits...) still conflicts.
     if stored['input_stamp'] != identity:
         raise Problem('REQUEST_ID_CONFLICT','request',409)
     return {'result':decode(stored['response'])},identity

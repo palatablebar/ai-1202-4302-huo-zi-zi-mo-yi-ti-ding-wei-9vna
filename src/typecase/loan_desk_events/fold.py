@@ -25,6 +25,26 @@ def retain(signal, kind, item, event_at, as_of):
             signal.reservations[same] = saved
 
 
+def open_reservation_requests(connection, as_of):
+    """Request ids of loan tickets whose reservation window is still open.
+
+    A ticket is in flight while its latest reservation has not closed. These
+    are the only requests allowed to keep using sunset (legacy) aliases.
+    """
+    open_loans = {}
+    rows = connection.execute(
+        "SELECT report, observed_at FROM service_events WHERE event_type='reservation' "
+        "AND observed_at<=? ORDER BY sequence", (as_of,))
+    for item in rows:
+        claim = decode(item['report'])
+        ticket = claim['request']
+        prior = open_loans.get(ticket)
+        if prior is None or item['observed_at'] >= prior[1]:
+            open_loans[ticket] = (claim, item['observed_at'])
+    return frozenset(ticket for ticket, (claim, _) in open_loans.items()
+                     if claim['closes'] > as_of)
+
+
 def fold(connection, catalog, at, enforce_at):
     statement = '''SELECT * FROM service_events
         WHERE observed_at<=? OR (event_type IN ('block','resume','access') AND observed_at<=?)

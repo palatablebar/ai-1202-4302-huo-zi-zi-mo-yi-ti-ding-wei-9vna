@@ -28,5 +28,8 @@
 | TRAP-50 | 两条召回路径分数级差过大 | 采用秩融合，缩放后排序一致 | `src/typecase/drawer_locator/postings.py` | `tests/test_recall.py::TestRecall::test_rank_fusion_is_invariant_under_channel_scaling` |
 | TRAP-53 | 同批次其余请求有不同长度 | 按请求独立构造和裁决候选 | `src/typecase/loan_ticket/service.py` | `tests/test_receipt.py::TestReceipt::test_mixed_batch_matches_single_request` |
 | TRAP-54 | 词典更新时旧检索条目被复用 | 联动更新各阶段版本与输入指纹 | `src/typecase/face_impressions/service.py` | `tests/test_receipt.py::TestReceipt::test_revision_invalidates_every_stage_and_returns_from_new_process` |
+| TRAP-61 | 俗称修订后旧词被新检索继续召回 | `sunset` 词仅对在途单据本身开放，无在途即退役并留痕 | `src/typecase/glyph_variants/rewrite.py`、`src/typecase/face_impressions/service.py` | `tests/test_colloquial_revision.py::TestColloquialRevision::test_sunset_alias_is_persisted_and_excluded_from_fresh_search` |
+| TRAP-62 | 已退役/过期/撤回词借发布复活 | 发布前对照 `alias_tombstones` 与生效窗口拒绝，回滚保留退役痕迹 | `src/typecase/face_impressions/contracts.py`、`src/typecase/face_impressions/service.py` | `tests/test_colloquial_revision.py::TestColloquialRevision::test_retired_alias_cannot_be_revived_by_a_later_publication` |
+| TRAP-63 | 旧单再查命中已撤下抽屉的历史缓存 | 同键再查全链路重算，按当前目录/授权裁决，不回吐缓存 | `src/typecase/loan_ticket/service.py`、`src/typecase/desk.py` | `tests/test_colloquial_revision.py::TestColloquialRevision::test_recheck_drops_ticket_when_original_drawer_is_withdrawn` |
 
 变动的完整示例在 `sample_data/matrix-register.json`。依次执行登记、发布、正常查询、线上事件、退化查询、增量发布及回滚，由 `demo` 在独立台账重放。

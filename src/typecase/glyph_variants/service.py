@@ -3,7 +3,7 @@ from .rewrite import expand, extract_focus, signed_terms
 from ..primitives import Problem, key
 
 
-def prepare(frame, edition, previous=None):
+def prepare(frame, edition, previous=None, *, legacy_requests=()):
     back = frame.follows
     query = frame.question
     if back == frame.request:
@@ -18,7 +18,8 @@ def prepare(frame, edition, previous=None):
         raise Problem('EMPTY_SEARCH','query')
     without_facts, request_options = extract_focus(effective,frame.facts)
     locality = key(request_options.get('locale','any'),'locale')
-    text, offsets = expand(without_facts,edition.aliases,locality,frame.at)
+    text, offsets = expand(without_facts, edition.aliases, locality, frame.at,
+                           legacy_requests=legacy_requests, request_id=frame.request)
     add,remove = signed_terms(text)
     return SearchTerms(original=effective,changed=text,edition=edition.number,stamp=edition.stamp,
                        positive=add,excluded=remove,rewrites=offsets,carried=use_prior,facts=request_options)

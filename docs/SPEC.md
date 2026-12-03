@@ -48,7 +48,19 @@
 
 发布响应的 `impact` 下用 `drawer_inventory` 展示本版业务目录。运行状态的 `traffic.drawer_loan` 汇总近期查询中实际出具的结果和拒绝原因。
 
-来源行具有 `key`、`revision`、`label`、`body`、`market`、`group`、`opens`、`closes`、`audience`、`tags` 和领域专用的 `fields`。词典条目包括 `term`、`target`、`locale`、`from`、`until` 与 `priority`。增量撤单只提交 `key`、`revision` 和 `withdraw: true`。时间窗口采用左闭右开。
+来源行具有 `key`、`revision`、`label`、`body`、`market`、`group`、`opens`、`closes`、`audience`、`tags` 和领域专用的 `fields`。词典条目包括 `term`、`target`、`locale`、`from`、`until`、`priority` 与可选布尔 `sunset`。增量撤单只提交 `key`、`revision` 和 `withdraw: true`。时间窗口采用左闭右开。
+
+### 俗称修订（别名退役）
+
+一次 `publish` 提交的 `aliases` 是全量替换的、本次可生效的别名集合；服务只保存其中通过校验的条目。`sunset: true` 表示该词是被修订的旧俗称：
+
+- 旧词必须在上一版词表中出现，且 `target`、`locale` 与原绑定一致，否则分别返回 `ALIAS_SUNSET_WITHOUT_HISTORY`、`ALIAS_SUNSET_BINDING_CHANGED`。
+- `sunset` 旧词只对**仍在途**（存在未关闭预约窗口）的原借用单按其 `request` 标识开放改写；任何全新检索都看不到该词，等同已删除。
+- 发布时刻旧词名下已无在途单据时，该词不进入新版词表，直接登记到 `alias_tombstones` 退役。
+- 已退役（`ALIAS_RETIRED`）、已过期（窗口右端不晚于发布时刻，`ALIAS_WINDOW_EXPIRED`）或权限/撤回受限的词不得在后续发布中复活；回滚同样保留退役痕迹。
+- 发布响应的 `alias_changes` 逐条给出 `added`、`updated`、`sunset`、`retired`、`removed`、`unchanged` 处置。
+
+已签发借用单用同一 `request` 键再查时，允许请求时刻与借用窗口向前推进，但查询问题等标识字段不得变更（否则仍为 `REQUEST_ID_CONFLICT`）；再查始终按当前词典、目录与授权全链路重算，不回吐历史缓存，因此原抽屉一旦撤下，旧单不会继续指向失效位置。
 
 ## 检索与响应
 

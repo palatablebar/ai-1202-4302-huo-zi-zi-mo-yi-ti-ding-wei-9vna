@@ -4,6 +4,7 @@ from .glyph_variants import service as language
 from .drawer_locator import service as finder
 from .orientation_check import service as review
 from .loan_desk_events import service as signals
+from .loan_desk_events.fold import open_reservation_requests
 from .loan_ticket import service as results
 from .domain import MARKET, FIELD_RULES
 from .primitives import Principal, Problem, RequestFrame, integer, key, moment, record, vector
@@ -51,18 +52,23 @@ class Desk:
         role_key = ':'.join((caller.market,caller.role,caller.name))
         with self.store.transaction(write=True) as journal:
             edition = versions.head(journal)
+            # Only tickets with an open reservation may keep using sunset terms.
+            in_flight = open_reservation_requests(journal, max(moment(each.get('at')) for each in data))
             scenarios = [RequestFrame.read(record(entry,'query'),caller) for entry in data]
             response = []
             for message,scenario in zip(data,scenarios,strict=True):
                 if scenario.follows is not None and caller.name == 'anonymous':
                     raise Problem('CONVERSATION_REQUIRES_IDENTITY',status=401)
-                original, mark = results.guard(journal,role_key,scenario.request,message)
+                # The idempotency guard still rejects conflicting inputs, but a
+                # re-check is always recomputed so it never returns a drawer
+                # that has since been withdrawn or moved.
+                _, mark = results.guard(journal,role_key,scenario.request,message)
                 thread = results.previous(journal,role_key,scenario.follows)
-                requested = language.prepare(scenario,edition,thread)
+                requested = language.prepare(scenario,edition,thread,legacy_requests=in_flight)
                 market = signals.snapshot(journal,edition,scenario.at)
                 listing = finder.retrieve(requested,edition,scenario,market)
                 vetted = review.decide(listing,market,scenario,requested)
-                response.append(results.issue(journal,original,role_key,mark,scenario,requested,listing,vetted))
+                response.append(results.issue(journal,None,role_key,mark,scenario,requested,listing,vetted))
             return {'edition':edition.number,'decisions':response}
 
     def bootstrap(self, plan):

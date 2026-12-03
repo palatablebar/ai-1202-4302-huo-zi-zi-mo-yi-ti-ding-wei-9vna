@@ -15,10 +15,15 @@ def tokens(value):
                                if word.group(0) not in FILLERS))
 
 
-def literal_matches(query, aliases, locale, at):
+def literal_matches(query, aliases, locale, at, legacy_requests=(), request_id=None):
     seen = set()
+    legacy = frozenset(legacy_requests)
     for alias in aliases:
         if not alias['from'] <= at < alias['until'] or alias['locale'] not in ('any', locale):
+            continue
+        # Sunset aliases only serve the in-flight ticket that pinned them;
+        # every fresh search must behave as if the old term had been removed.
+        if alias.get('sunset') and request_id not in legacy:
             continue
         surface = normalized(alias['term'])
         if not surface.strip():
@@ -44,10 +49,11 @@ def select_matches(options):
     return tuple(result)
 
 
-def expand(raw, aliases, locale, at):
+def expand(raw, aliases, locale, at, legacy_requests=(), request_id=None):
     query, positions = normalize_with_offsets(raw)
     negative = [item.span() for item in re.finditer(r'(?<!\S)(?:[-!]|排除:)[^；;,，、\s]+', query)]
-    allowed = (item for item in literal_matches(query, aliases, locale, at)
+    allowed = (item for item in literal_matches(query, aliases, locale, at,
+                                                legacy_requests, request_id)
                if not any(item[0]<end and start<item[1] for start,end in negative))
     selected = select_matches(tuple(allowed))
     replacements, chunks = [], []
