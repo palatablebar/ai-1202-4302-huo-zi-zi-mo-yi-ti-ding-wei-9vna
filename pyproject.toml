@@ -1,0 +1,10 @@
+[project]
+name = "typecase"
+version = "0.1.0"
+description = "活字字模异体定位"
+requires-python = ">=3.11"
+dependencies = []
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]

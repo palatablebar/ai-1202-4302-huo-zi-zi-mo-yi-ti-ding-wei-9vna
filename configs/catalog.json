@@ -1,0 +1,28 @@
+{
+  "fields": {
+    "drawer": {
+      "kind": "text"
+    },
+    "edition_year": {
+      "kind": "integer",
+      "max": 4102444800,
+      "min": 0
+    },
+    "face": {
+      "kind": "text"
+    },
+    "height_mm": {
+      "kind": "real",
+      "max": 1000000,
+      "min": 0
+    },
+    "orientation": {
+      "kind": "text"
+    },
+    "series": {
+      "kind": "text"
+    }
+  },
+  "market": "letterpress",
+  "title": "活字字模异体定位"
+}
